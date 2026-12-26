@@ -1,10 +1,10 @@
 ///////////////////////////////////////////////////////////////
 //                                                           //
-//  metricsmonitor-signalmeter.js                  (V2.8b)   //
+//  metricsmonitor-signalmeter.js                  (V2.8a)   //
 //                                                           //
-//  by Highpoint               last update: 22.10.2026       //
+//  by Highpoint               last update: 11.05.2026       //
 //                                                           //
-//  Thanks for support by                                    // 
+//  Thanks for support by                                    //
 //  Jeroen Platenkamp, Bkram, Wötkylä, AmateurAudioDude,     //
 //  GOR and Bojcha                                           //
 //                                                           //
@@ -15,35 +15,35 @@
 
 (() => {
 const sampleRate = 192000;    // Do not touch - this value is automatically updated via the config file
-const MPXmode = "auto";    // Do not touch - this value is automatically updated via the config file
+const MPXmode = "off";    // Do not touch - this value is automatically updated via the config file
 const MPXStereoDecoder = "off";    // Do not touch - this value is automatically updated via the config file
-const MPXInputCard = "Mikrofon (3- HD USB Audio Device)";    // Do not touch - this value is automatically updated via the config file
+const MPXInputCard = "tuner";    // Do not touch - this value is automatically updated via the config file
 const MPXTiltCalibration = 0;    // Do not touch - this value is automatically updated via the config file
-const VisualDelayMs = 275;    // Do not touch - this value is automatically updated via the config file
-const MeterInputCalibration = -0.4;    // Do not touch - this value is automatically updated via the config file
+const VisualDelayMs = 100;    // Do not touch - this value is automatically updated via the config file
+const MeterInputCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterPilotCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterMPXCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterRDSCalibration = 0;    // Do not touch - this value is automatically updated via the config file
-const MeterPilotScale = 116.857176;    // Do not touch - this value is automatically updated via the config file
-const MeterRDSScale = 132.2072;    // Do not touch - this value is automatically updated via the config file
-const fftSize = 4096;    // Do not touch - this value is automatically updated via the config file
+const MeterPilotScale = 400;    // Do not touch - this value is automatically updated via the config file
+const MeterRDSScale = 750;    // Do not touch - this value is automatically updated via the config file
+const fftSize = 8192;    // Do not touch - this value is automatically updated via the config file
 const SpectrumAttackLevel = 3;    // Do not touch - this value is automatically updated via the config file
 const SpectrumDecayLevel = 15;    // Do not touch - this value is automatically updated via the config file
-const SpectrumSendInterval = 30;    // Do not touch - this value is automatically updated via the config file
+const SpectrumSendInterval = 60;    // Do not touch - this value is automatically updated via the config file
 const SpectrumYOffset = -40;    // Do not touch - this value is automatically updated via the config file
 const SpectrumYDynamics = 2;    // Do not touch - this value is automatically updated via the config file
-const ScopeInputCalibration = 9;    // Do not touch - this value is automatically updated via the config file
-const StereoBoost = 2.3;    // Do not touch - this value is automatically updated via the config file
-const AudioMeterBoost = 1.2;    // Do not touch - this value is automatically updated via the config file
-const MODULE_SEQUENCE = [3,0,1,2,5,4];    // Do not touch - this value is automatically updated via the config file
+const ScopeInputCalibration = 0;    // Do not touch - this value is automatically updated via the config file
+const StereoBoost = 1.5;    // Do not touch - this value is automatically updated via the config file
+const AudioMeterBoost = 1;    // Do not touch - this value is automatically updated via the config file
+const MODULE_SEQUENCE = [3,1,2,5,0];    // Do not touch - this value is automatically updated via the config file
 const CANVAS_SEQUENCE = [2,5,4];    // Do not touch - this value is automatically updated via the config file
 const MultipathMode = 0;    // Do not touch - this value is automatically updated via the config file
-const LockVolumeSlider = true;    // Do not touch - this value is automatically updated via the config file
-const EnableSpectrumOnLoad = true;    // Do not touch - this value is automatically updated via the config file
+const LockVolumeSlider = false;    // Do not touch - this value is automatically updated via the config file
+const EnableSpectrumOnLoad = false;    // Do not touch - this value is automatically updated via the config file
 const EnableAnalyzerAdminMode = false;    // Do not touch - this value is automatically updated via the config file
-const MeterColorSafe = "rgb(0, 255, 0)";    // Do not touch - this value is automatically updated via the config file
-const MeterColorWarning = "rgb(255, 255,0)";    // Do not touch - this value is automatically updated via the config file
-const MeterColorDanger = "rgb(255, 0, 0)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorSafe = "rgb(8, 248, 16)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorWarning = "rgb(192, 208, 16)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorDanger = "rgb(232, 16, 8)";    // Do not touch - this value is automatically updated via the config file
 const PeakMode = "dynamic";    // Do not touch - this value is automatically updated via the config file
 const PeakColorFixed = "rgb(251, 174, 38)";    // Do not touch - this value is automatically updated via the config file
 const MeterTiltCalibration = -900;    
@@ -165,18 +165,6 @@ document.head.appendChild(style);
   }
 
   // -------------------------------------------------------
-  // Meter Drawing Helpers
-  // -------------------------------------------------------
-  function stereoColorForPercent(p, totalSegments = 30) {
-    const i = Math.max(0, Math.min(totalSegments - 1, Math.round((p / 100) * totalSegments) - 1));
-    const topBandStart = totalSegments - 5;
-    const cDanger = parseRgb(MeterColorDanger);
-    const cSafe   = parseRgb(MeterColorSafe);
-    if (i >= topBandStart) return applyIntensity(cDanger, 0.8 + (0.2 * (i / totalSegments)));
-    return applyIntensity(cSafe, 0.4 + ((i / totalSegments) * 0.6));
-  }
-
-  // -------------------------------------------------------
   // Peak value tracking
   // -------------------------------------------------------
   function updatePeakValue(peaks, channel, current, holdMs, smoothing, decayRate) {
@@ -208,96 +196,100 @@ document.head.appendChild(style);
   }
 
   // -------------------------------------------------------
-  // setPeakSegment
-  // -------------------------------------------------------
-  function setPeakSegment(meterEl, peak, meterId) {
-    const segments = meterEl.querySelectorAll('.segment');
-    if (!segments.length) return;
-
-    const prevAll = meterEl.querySelectorAll('.segment.peak-flag');
-    prevAll.forEach((prev) => {
-      prev.classList.remove('peak-flag');
-      prev.style.removeProperty('background-color');
-      prev.style.removeProperty('box-shadow');
-      prev.style.removeProperty('opacity');
-    });
-
-    if (peak < 0) return;
-
-    const idx = Math.max(0, Math.min(segments.length - 1,
-      Math.round((peak / 100) * segments.length) - 1));
-    const seg = segments[idx];
-    if (!seg) return;
-
-    seg.classList.add('peak-flag');
-
-    let peakColor = '';
-    if (PeakMode === 'fixed' && (meterId.includes('left') || meterId.includes('right'))) {
-      peakColor = PeakColorFixed;
-    } else if (meterId.includes('left') || meterId.includes('right')) {
-      peakColor = stereoColorForPercent(peak, segments.length);
-    } else if (meterId.includes('aci') || meterId.includes('cci')) {
-      peakColor = mpColorForIndex(idx, segments.length);
-    }
-
-    if (peakColor) seg.style.setProperty('background-color', peakColor, 'important');
-  }
-
-  // -------------------------------------------------------
   // updateMeter
   // -------------------------------------------------------
+  // Only segments whose colour changed are written
+  const paintStates = new WeakMap();
+
+  function getPaintState(meter, meterId) {
+    let st = paintStates.get(meter);
+    if (st) return st;
+
+    const segments = Array.from(meter.querySelectorAll('.segment'));
+    const len = segments.length;
+    const isStereo = meterId.includes('left') || meterId.includes('right');
+    const isMp = meterId.includes('aci') || meterId.includes('cci');
+    const cDanger = parseRgb(MeterColorDanger);
+    const cSafe   = parseRgb(MeterColorSafe);
+
+    const colors = segments.map((seg, i) => {
+      if (isStereo) {
+        return (i >= len - 5)
+          ? applyIntensity(cDanger, 0.8 + (0.2 * (i / len)))
+          : applyIntensity(cSafe, 0.4 + ((i / len) * 0.6));
+      }
+      if (isMp) return mpColorForIndex(i, len);
+      return '#333';
+    });
+
+    segments.forEach((seg) => seg.classList.remove('peak-flag'));
+    st = { segments, colors, isStereo, isMp, shown: new Array(len).fill(null), flagIdx: -1 };
+    paintStates.set(meter, st);
+    return st;
+  }
+
+  function paintMeter(st, activeCount, peakIdx, peakColor) {
+    const { segments, colors, shown } = st;
+
+    if (st.flagIdx !== peakIdx) {
+      if (st.flagIdx >= 0) {
+        const prev = segments[st.flagIdx];
+        prev.classList.remove('peak-flag');
+        prev.style.removeProperty('box-shadow');
+        prev.style.removeProperty('opacity');
+      }
+      if (peakIdx >= 0) segments[peakIdx].classList.add('peak-flag');
+      st.flagIdx = peakIdx;
+    }
+
+    for (let i = 0; i < segments.length; i++) {
+      const color = (i === peakIdx && peakColor) ? peakColor : (i < activeCount ? colors[i] : '#333');
+      if (shown[i] !== color) {
+        segments[i].style.setProperty('background-color', color, 'important');
+        shown[i] = color;
+      }
+    }
+  }
+
   function updateMeter(meterId, level, root, peaks, peakCfg) {
     const meter = root
       ? root.querySelector(`#${cssEscape(meterId)}`)
       : document.getElementById(meterId);
-    if (!meter) return;
+    // The MPX meters use the same ids for their own bars
+    if (!meter || !meter.closest('.signal-level-meter')) return;
 
+    const st = getPaintState(meter, meterId);
+    const len = st.segments.length;
     const isInvalid   = (level < 0);
     const safeLevel   = isInvalid ? 0 : Math.max(0, Math.min(100, Number(level) || 0));
-    const segments    = meter.querySelectorAll('.segment');
-    const activeCount = isInvalid ? 0 : Math.round((safeLevel / 100) * segments.length);
+    const activeCount = isInvalid ? 0 : Math.round((safeLevel / 100) * len);
 
-    const cDanger = parseRgb(MeterColorDanger);
-    const cSafe   = parseRgb(MeterColorSafe);
+    let peakIdx = -1;
+    let peakColor = '';
 
-    meter.querySelectorAll('.segment.peak-flag').forEach((prev) => {
-      prev.classList.remove('peak-flag');
-      prev.style.removeProperty('background-color');
-      prev.style.removeProperty('box-shadow');
-      prev.style.removeProperty('opacity');
-    });
+    if (peaks) {
+      const key = meterId.includes('left')  ? 'left'
+                : meterId.includes('right') ? 'right'
+                : meterId.includes('cci')   ? 'cci'
+                : meterId.includes('aci')   ? 'aci'
+                : null;
 
-    segments.forEach((seg, i) => {
-      let finalColor = '#333';
-      if (i < activeCount) {
-        if (meterId.includes('left') || meterId.includes('right')) {
-          if (i >= segments.length - 5) {
-            finalColor = applyIntensity(cDanger, 0.8 + (0.2 * (i / segments.length)));
-          } else {
-            finalColor = applyIntensity(cSafe, 0.4 + ((i / segments.length) * 0.6));
-          }
-        } else if (meterId.includes('aci') || meterId.includes('cci')) {
-          finalColor = mpColorForIndex(i, segments.length);
+      if (key && peaks[key] !== undefined) {
+        updatePeakValue(peaks, key, isInvalid ? -1 : safeLevel,
+          peakCfg ? peakCfg.holdMs : 5000,
+          peakCfg ? peakCfg.smoothing : 0.85,
+          2.5);
+
+        const peak = peaks[key].value;
+        if (peak >= 0 && len) {
+          peakIdx = Math.max(0, Math.min(len - 1, Math.round((peak / 100) * len) - 1));
+          if (PeakMode === 'fixed' && st.isStereo) peakColor = PeakColorFixed;
+          else if (st.isStereo || st.isMp) peakColor = st.colors[peakIdx];
         }
       }
-      seg.style.setProperty('background-color', finalColor, 'important');
-    });
-
-    if (!peaks) return;
-
-    const key = meterId.includes('left')  ? 'left'
-              : meterId.includes('right') ? 'right'
-              : meterId.includes('cci')   ? 'cci'
-              : meterId.includes('aci')   ? 'aci'
-              : null;
-
-    if (key && peaks[key] !== undefined) {
-      updatePeakValue(peaks, key, isInvalid ? -1 : safeLevel,
-        peakCfg ? peakCfg.holdMs : 5000,
-        peakCfg ? peakCfg.smoothing : 0.85,
-        2.5);
-      setPeakSegment(meter, peaks[key].value, meterId);
     }
+
+    paintMeter(st, activeCount, peakIdx, peakColor);
   }
 
   // -------------------------------------------------------
@@ -555,7 +547,12 @@ document.head.appendChild(style);
         return;
       }
 
-      if (A.analyserL && A.analyserR && A.dataL && A.dataR) {
+      let barsShown = false;
+      for (const inst of A.subscribers) {
+        if (inst._showsStereo()) { barsShown = true; break; }
+      }
+
+      if (barsShown && A.analyserL && A.analyserR && A.dataL && A.dataR) {
         if (A.dataL.length !== A.analyserL.fftSize) {
           A.dataL = new Float32Array(A.analyserL.fftSize);
           A.dataR = new Float32Array(A.analyserR.fftSize);
@@ -960,6 +957,11 @@ document.head.appendChild(style);
           updateMeter(state.ids.aci, safeAci, root, peaks, PEAK_CONFIG);
           updateMeter(state.ids.cci, safeCci, root, peaks, PEAK_CONFIG);
         }
+      },
+
+      _showsStereo() {
+        const el = root.querySelector(`#${cssEscape(state.ids.left)}`);
+        return !!(el && el.closest('.signal-level-meter'));
       },
 
       _onAudio(levelL, levelR) {

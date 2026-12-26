@@ -1,8 +1,8 @@
 ///////////////////////////////////////////////////////////////
 //                                                           //
-//  metricsmonitor-scope.js                         (V2.8b)  //
+//  metricsmonitor-scope.js                         (V2.8a)  //
 //                                                           //
-//  by Highpoint               last update: 22.10.2026       //
+//  by Highpoint               last update: 11.05.2026       //
 //                                                           //
 //  Thanks for support by                                    //
 //  Jeroen Platenkamp, Bkram, Wötkylä, AmateurAudioDude      //
@@ -269,6 +269,14 @@ function createScopeInstance(containerId = "level-meter-container", options = {}
 
   // Set to 0.99 for smooth peak decay matching 60FPS animation frame rate
   const SCOPE_PEAK_DECAY = 0.99;
+
+  // The tuner sends only about 5 pictures per second, so its peaks hold and then fall to half in this time
+  const TUNER_PEAK_HOLD_MS = 1500;
+  const TUNER_PEAK_HALF_MS = 3000;
+  const isTuner = String(window.MetricsMonitor?.Config?.MPXInputCard).toLowerCase() === "tuner";
+  let scopeMaxTime = 0;
+  let scopeMinTime = 0;
+  let lastDecayTime = 0;
 
   const TOP_MARGIN = 18;
   const BOTTOM_MARGIN = 14;
@@ -706,11 +714,12 @@ function createScopeInstance(containerId = "level-meter-container", options = {}
 
     if (sourceData.length > 0) {
       scopeWave = [];
+      const now = performance.now();
       for (let i = 0; i < sourceData.length; i++) {
         const v = sourceData[i];
         scopeWave.push(v);
-        if (v > globalScopeMax) globalScopeMax = v;
-        if (v < globalScopeMin) globalScopeMin = v;
+        if (v >= globalScopeMax) { globalScopeMax = v; scopeMaxTime = now; }
+        if (v <= globalScopeMin) { globalScopeMin = v; scopeMinTime = now; }
       }
       
       pushWaveformBar(sourceData);
@@ -725,12 +734,24 @@ function createScopeInstance(containerId = "level-meter-container", options = {}
   //////////////////////////////////////////////////////////////////
   let animationId = null;
 
+  function getTunerDecay(peakTime, now) {
+    const falling = now - Math.max(lastDecayTime, peakTime + TUNER_PEAK_HOLD_MS);
+    return 0.5 ** (Math.max(0, falling) / TUNER_PEAK_HALF_MS);
+  }
+
   function renderLoop() {
     if (!canvas || !canvas.isConnected) return;
 
-    // Decay peaks continuously per frame (at ~60 FPS)
-    globalScopeMax *= SCOPE_PEAK_DECAY;
-    globalScopeMin *= SCOPE_PEAK_DECAY;
+    if (isTuner) {
+      const now = performance.now();
+      globalScopeMax *= getTunerDecay(scopeMaxTime, now);
+      globalScopeMin *= getTunerDecay(scopeMinTime, now);
+      lastDecayTime = now;
+    } else {
+      // Decay peaks continuously per frame (at ~60 FPS)
+      globalScopeMax *= SCOPE_PEAK_DECAY;
+      globalScopeMin *= SCOPE_PEAK_DECAY;
+    }
 
     // Update phosphor buffer with latest wave data
     if (displayMode === "scope" && scopeWave.length > 0) {

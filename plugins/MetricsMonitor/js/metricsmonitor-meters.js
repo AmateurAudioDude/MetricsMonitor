@@ -1,8 +1,8 @@
 ///////////////////////////////////////////////////////////////
 //                                                           //
-//  metricsmonitor-meters.js                        (V2.8b)  //
+//  metricsmonitor-meters.js                        (V2.8a)  //
 //                                                           //
-//  by Highpoint               last update: 22.10.2026       //
+//  by Highpoint               last update: 11.05.2026       //
 //                                                           //
 //  Thanks for support by                                    //
 //  Jeroen Platenkamp, Bkram, Wötkylä, AmateurAudioDude      //
@@ -14,35 +14,35 @@
 
 (() => {
 const sampleRate = 192000;    // Do not touch - this value is automatically updated via the config file
-const MPXmode = "auto";    // Do not touch - this value is automatically updated via the config file
+const MPXmode = "off";    // Do not touch - this value is automatically updated via the config file
 const MPXStereoDecoder = "off";    // Do not touch - this value is automatically updated via the config file
-const MPXInputCard = "Mikrofon (3- HD USB Audio Device)";    // Do not touch - this value is automatically updated via the config file
+const MPXInputCard = "tuner";    // Do not touch - this value is automatically updated via the config file
 const MPXTiltCalibration = 0;    // Do not touch - this value is automatically updated via the config file
-const VisualDelayMs = 275;    // Do not touch - this value is automatically updated via the config file
-const MeterInputCalibration = -0.4;    // Do not touch - this value is automatically updated via the config file
+const VisualDelayMs = 100;    // Do not touch - this value is automatically updated via the config file
+const MeterInputCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterPilotCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterMPXCalibration = 0;    // Do not touch - this value is automatically updated via the config file
 const MeterRDSCalibration = 0;    // Do not touch - this value is automatically updated via the config file
-const MeterPilotScale = 116.857176;    // Do not touch - this value is automatically updated via the config file
-const MeterRDSScale = 132.2072;    // Do not touch - this value is automatically updated via the config file
-const fftSize = 4096;    // Do not touch - this value is automatically updated via the config file
+const MeterPilotScale = 400;    // Do not touch - this value is automatically updated via the config file
+const MeterRDSScale = 750;    // Do not touch - this value is automatically updated via the config file
+const fftSize = 8192;    // Do not touch - this value is automatically updated via the config file
 const SpectrumAttackLevel = 3;    // Do not touch - this value is automatically updated via the config file
 const SpectrumDecayLevel = 15;    // Do not touch - this value is automatically updated via the config file
-const SpectrumSendInterval = 30;    // Do not touch - this value is automatically updated via the config file
+const SpectrumSendInterval = 60;    // Do not touch - this value is automatically updated via the config file
 const SpectrumYOffset = -40;    // Do not touch - this value is automatically updated via the config file
 const SpectrumYDynamics = 2;    // Do not touch - this value is automatically updated via the config file
-const ScopeInputCalibration = 9;    // Do not touch - this value is automatically updated via the config file
-const StereoBoost = 2.3;    // Do not touch - this value is automatically updated via the config file
-const AudioMeterBoost = 1.2;    // Do not touch - this value is automatically updated via the config file
-const MODULE_SEQUENCE = [3,0,1,2,5,4];    // Do not touch - this value is automatically updated via the config file
+const ScopeInputCalibration = 0;    // Do not touch - this value is automatically updated via the config file
+const StereoBoost = 1.5;    // Do not touch - this value is automatically updated via the config file
+const AudioMeterBoost = 1;    // Do not touch - this value is automatically updated via the config file
+const MODULE_SEQUENCE = [3,1,2,5,0];    // Do not touch - this value is automatically updated via the config file
 const CANVAS_SEQUENCE = [2,5,4];    // Do not touch - this value is automatically updated via the config file
 const MultipathMode = 0;    // Do not touch - this value is automatically updated via the config file
-const LockVolumeSlider = true;    // Do not touch - this value is automatically updated via the config file
-const EnableSpectrumOnLoad = true;    // Do not touch - this value is automatically updated via the config file
+const LockVolumeSlider = false;    // Do not touch - this value is automatically updated via the config file
+const EnableSpectrumOnLoad = false;    // Do not touch - this value is automatically updated via the config file
 const EnableAnalyzerAdminMode = false;    // Do not touch - this value is automatically updated via the config file
-const MeterColorSafe = "rgb(0, 255, 0)";    // Do not touch - this value is automatically updated via the config file
-const MeterColorWarning = "rgb(255, 255,0)";    // Do not touch - this value is automatically updated via the config file
-const MeterColorDanger = "rgb(255, 0, 0)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorSafe = "rgb(8, 248, 16)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorWarning = "rgb(192, 208, 16)";    // Do not touch - this value is automatically updated via the config file
+const MeterColorDanger = "rgb(232, 16, 8)";    // Do not touch - this value is automatically updated via the config file
 const PeakMode = "dynamic";    // Do not touch - this value is automatically updated via the config file
 const PeakColorFixed = "rgb(251, 174, 38)";    // Do not touch - this value is automatically updated via the config file
 
@@ -103,6 +103,7 @@ const MeterTiltCalibration = -900;           // Auto-updated via config file
 
     // Smoothed display values
     let mpxDisplayValue = 0;
+    let mpxTextPeak = 0; // AAD
     let rdsDisplayValue = 0;
     let pilotDisplayValue = 0;
 
@@ -380,7 +381,7 @@ function setPeakSegment(meterEl, peakPercent, meterId) {
 
         // 1. Standard module ID
         const el1 = document.getElementById(baseId);
-        if (el1) targets.push(el1);
+        if (el1 && !el1.closest(".signal-level-meter")) targets.push(el1);
 
         // 2. Combo layout ID
         const el2 = document.getElementById(`mm-combo-${baseId}`);
@@ -442,7 +443,7 @@ function setPeakSegment(meterEl, peakPercent, meterId) {
             } else if (meterId.includes("rds")) {
                 sharedText = rawValueOverride !== null ? rawValueOverride.toFixed(1) : ((safeLevel / 100) * 16.0).toFixed(1);
             } else if (meterId.includes("mpx")) {
-                sharedText = rawValueOverride !== null ? rawValueOverride.toFixed(1) : ((safeLevel / 100) * 120.0).toFixed(1);
+                sharedText = mpxTextPeak.toFixed(1); // AAD
             } else {
                 sharedText = safeLevel.toFixed(1);
             }
@@ -523,6 +524,7 @@ function setPeakSegment(meterEl, peakPercent, meterId) {
                     if (now - lastUpdate > updateInterval) {
                         valDisp.innerText = sharedText;
                         valDisp.setAttribute("data-last-update", now);
+                        if (meterId.includes("mpx")) mpxTextPeak = 0; // AAD
                     }
                 }
             }
@@ -657,6 +659,7 @@ function setPeakSegment(meterEl, peakPercent, meterId) {
 
         const isGateOpen = mpxGateDelayTimer >= MPX_GATE_CONFIRMATION_FRAMES;
         const currentMpxValue = isGateOpen ? mpxPeakVal : 0;
+        if (currentMpxValue > mpxTextPeak) mpxTextPeak = currentMpxValue; // AAD
 
         mpxDisplayValue = mpxDisplayValue * 0.8 + currentMpxValue * 0.2;
         if (mpxDisplayValue < 0.1) mpxDisplayValue = 0;
@@ -771,10 +774,25 @@ function setPeakSegment(meterEl, peakPercent, meterId) {
         }
     }
 
+    // The meters module or a visible MPX canvas, not the signal panel's bars with the same ids
+    function stereoMetersShown() {
+        const el = document.getElementById("left-meter");
+        if (el && !el.closest(".signal-level-meter")) return true;
+        const combo = document.getElementById("mm-mpx-combo-flex");
+        if (combo && combo.style.display !== "none" && document.getElementById("mm-combo-left-meter")) return true;
+        const scope = document.getElementById("mm-scope-flex");
+        return !!(scope && scope.style.display !== "none" && document.getElementById("mm-scope-left-meter"));
+    }
+
     function startStereoAnimation() {
         if (stereoAnimationId) cancelAnimationFrame(stereoAnimationId);
 
         const loop = () => {
+            if (!stereoMetersShown()) {
+                stereoAnimationId = requestAnimationFrame(loop);
+                return;
+            }
+
             if (stereoAudioContext && stereoAudioContext.state === 'suspended') {
                 stereoAnimationId = requestAnimationFrame(loop);
                 return;

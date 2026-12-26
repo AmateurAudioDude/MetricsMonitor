@@ -1,11 +1,11 @@
 //////////////////////////////////////////////////////////////////
 //                                                              //
-//  METRICSMONITOR SERVER SCRIPT FOR FM-DX-WEBSERVER  (V2.8b)   //
+//  METRICSMONITOR SERVER SCRIPT FOR FM-DX-WEBSERVER  (V2.8a)   //
 //                                                              //
-//  by Highpoint                     last update: 22.10.2026    //
+//  by Highpoint                     last update: 11.05.2026    //
 //                                                              //
 //  Thanks for support by                                       //
-//  Jeroen Platenkamp, Bkram, Wötkylä, AmateurAudioDude         // 
+//  Jeroen Platenkamp, Bkram, Wötkylä, AmateurAudioDude         //
 //  GOR and Bojcha                                              //
 //                                                              //
 //  https://github.com/Highpoint2000/metricsmonitor             //
@@ -1287,6 +1287,9 @@ if (!ENABLE_MPX && MPX_INPUT_CARD === ""){
   let latestMpxFrame = null;   // Spectrum (s)
   let latestScopeFrame = null; // Oscilloscope (o)
 
+  // MPXInputCard "tuner": MPX samples of a TEF module instead of MPXCapture
+  const tunerMpx = MPX_INPUT_CARD.toLowerCase() === "tuner" ? require("./tuner_mpx") : null;
+
   function setupJsonReader(childProcess) {
       if (!childProcess || !childProcess.stdout) return;
 
@@ -1480,7 +1483,9 @@ if (!ENABLE_MPX && MPX_INPUT_CARD === ""){
   }
 
   // Initial start — skip if IdleShutdown is enabled; binary starts on first client heartbeat
-  if (!IDLE_SHUTDOWN) {
+  if (tunerMpx) {
+      logInfo("[MPX] Using the MPX samples of the tuner, MPXCapture is not started.");
+  } else if (!IDLE_SHUTDOWN) {
       startMPXCapture();
   } else {
       logInfo("[MPX] IdleShutdown enabled - waiting for client activity before starting MPXCapture.");
@@ -1510,7 +1515,7 @@ if (!ENABLE_MPX && MPX_INPUT_CARD === ""){
      udpClient.send(Buffer.from(scopeCmd), UDP_CONTROL_PORT, '127.0.0.1', () => {});
 
      // Idle shutdown / restart-on-demand
-     if (IDLE_SHUTDOWN) {
+     if (IDLE_SHUTDOWN && !tunerMpx) {
          const metersActive = (now - lastMetersHeartbeat < 5000);
          const anyActive = isSpectrumActive || isScopeActive || metersActive;
 
@@ -1562,6 +1567,26 @@ if (!ENABLE_MPX && MPX_INPUT_CARD === ""){
       // Prevent indefinite queue growth if shifting somehow fails
       if (wsMessageQueue.length > 100) {
           wsMessageQueue.shift(); // Drop the oldest frame to avoid memory leak
+      }
+
+      if (tunerMpx) {
+          const data = tunerMpx.read({
+              spectrum: spectrumIsActive,
+              scope: scopeIsActive,
+              meters: Date.now() - lastMetersHeartbeat < 5000,
+              sampleRate: SAMPLE_RATE,
+              fftSize: FFT_SIZE,
+              attack: Math.min(1, Math.max(0.01, SPECTRUM_ATTACK_LEVEL * 0.1)),
+              decay: Math.min(1, Math.max(0.01, SPECTRUM_DECAY_LEVEL * 0.01)),
+              meterGain: METER_GAIN_FACTOR,
+              spectrumGain: SPECTRUM_GAIN_FACTOR,
+              scopeGain: SCOPE_GAIN_FACTOR
+          });
+          currentPilotPeak = data.p;
+          currentRdsPeak = data.r;
+          currentMaxPeak = data.m;
+          latestMpxFrame = data.s;
+          latestScopeFrame = data.o;
       }
 
       // -----------------------------------------------------------------------
